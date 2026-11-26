@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shoot the Pasta!</title>
+    <style>
+        body {
+            margin: 0;
+            background: #1a1a1a;
+            color: white;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            border: 4px solid #fff;
+            background: #222;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        canvas {
+            display: block;
+            background: linear-gradient(to bottom, #111, #333);
+        }
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            text-shadow: 2px 2px 0 #000;
+        }
+        #level-title {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3rem;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.5s;
+            pointer-events: none;
+            color: #ffce00;
+        }
+        #overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 10;
+        }
+        button {
+            padding: 15px 30px;
+            font-size: 1.5rem;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        button:hover { background: #c0392b; }
+        .hidden { display: none !important; }
+        .boss-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 600px;
+            height: 20px;
+            background: #444;
+            border: 2px solid #fff;
+        }
+        #boss-health {
+            width: 100%;
+            height: 100%;
+            background: #ff0000;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    
+    <div id="ui">
+        <div>HP: <span id="hp-val">100</span></div>
+        <div>LEVEL: <span id="level-val">1</span></div>
+        <div>SCORE: <span id="score-val">0</span></div>
+    </div>
+
+    <div id="level-title">LEVEL 1: Spaghetti Carbonara</div>
+
+    <div id="boss-ui" class="boss-bar hidden">
+        <div id="boss-health"></div>
+    </div>
+
+    <div id="overlay">
+        <h1 id="msg-title">SHOOT THE PASTA</h1>
+        <p id="msg-desc">Use WASD/Arrows to move. Click/Space to shoot.<br>Save Italian cuisine from the cursed carbs!</p>
+        <button id="start-btn">START GAME</button>
+    </div>
+</div>
+
+<script>
+/** * SHOOT THE PASTA - Game Logic
+ */
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const startBtn = document.getElementById('start-btn');
+const overlay = document.getElementById('overlay');
+const hpEl = document.getElementById('hp-val');
+const scoreEl = document.getElementById('score-val');
+const levelEl = document.getElementById('level-val');
+const levelTitle = document.getElementById('level-title');
+const bossUi = document.getElementById('boss-ui');
+const bossHealthBar = document.getElementById('boss-health');
+
+// Game State
+let gameActive = false;
+let score = 0;
+let level = 1;
+let enemies = [];
+let projectiles = [];
+let enemyProjectiles = [];
+let particles = [];
+let items = [];
+let keys = {};
+let frameCount = 0;
+let lastShot = 0;
+
+const levels = [
+    { name: "Spaghetti Carbonara", color: "#f1c40f", bossName: "The Egg Yolk Titan" },
+    { name: "Pesto Pasta", color: "#27ae60", bossName: "Basilisk Prime" },
+    { name: "Lasagna", color: "#e67e22", bossName: "Garfield's Nightmare" },
+    { name: "Spaghetti & Meatballs", color: "#c0392b", bossName: "The Great Polpette" },
+    { name: "Butter Noodles", color: "#f39c12", bossName: "The Slippery Stick" },
+    { name: "Mac and Cheese", color: "#f1c40f", bossName: "The Neon Orange Goo" },
+    { name: "Ranch Dressing Pasta", color: "#ecf0f1", bossName: "The Hidden Valley Horror" },
+    { name: "Microwave Pasta", color: "#95a5a6", bossName: "Captain Plastic-Tase" },
+    { name: "Fettuccine Alfredo", color: "#fdfbd3", bossName: "Heart Attack Heavyweight" },
+    { name: "Ketchup & Hot Dog Pasta", color: "#ff0000", bossName: "The Ultimate Sin" }
+];
+
+const player = {
+    x: 400,
+    y: 500,
+    w: 30,
+    h: 30,
+    hp: 100,
+    maxHp: 100,
+    speed: 5,
+    color: '#3498db'
+};
+
+class Particle {
+    constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.vx = (Math.random() - 0.5) * 8;
+        this.vy = (Math.random() - 0.5) * 8;
+        this.life = 1.0;
+        this.color = color;
+    }
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.life -= 0.02;
+    }
+    draw() {
+        ctx.globalAlpha = this.life;
+        ctx.fillStyle = this.color;
+        ctx.fillRect(this.x, this.y, 4, 4);
+        ctx.globalAlpha = 1.0;
+    }
+}
+
+class Enemy {
+    constructor(isBoss = false) {
+        this.isBoss = isBoss;
+        this.w = isBoss ? 80 : 30;
+        this.h = isBoss ? 80 : 30;
+        this.x = Math.random() * (canvas.width - this.w);
+        this.y = -this.h;
+        this.hp = isBoss ? 50 + (level * 50) : 1 + Math.floor(level / 3);
+        this.maxHp = this.hp;
+        this.speed = isBoss ? 1.5 : 2 + Math.random() * 2;
+        this.color = levels[level-1].color;
+        this.angle = 0;
+    }
+    update() {
+        if(this.isBoss) {
+            this.y = Math.min(this.y + 0.5, 100);
+            this.x += Math.sin(frameCount * 0.02) * 3;
+            if(frameCount % (Math.max(10, 60 - level * 4)) === 0) {
+                this.shoot();
+            }
+        } else {
+            this.y += this.speed;
+            this.x += Math.sin(this.y / 20) * 2;
+        }
+    }
+    shoot() {
+        const count = level + 2;
+        for(let i=0; i<count; i++) {
+            const ang = (Math.PI * 2 / count) * i + (frameCount * 0.01);
+            enemyProjectiles.push({
+                x: this.x + this.w/2,
+                y: this.y + this.h/2,
+                vx: Math.cos(ang) * 4,
+                vy: Math.sin(ang) * 4,
+                size: 6
+            });
+        }
+    }
+    draw() {
+        ctx.fillStyle = this.color;
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if(level <= 4) { // Noodle types
+            ctx.arc(this.x + this.w/2, this.y + this.h/2, this.w/2, 0, Math.PI*2);
+        } else { // Blocky / messy types
+            ctx.rect(this.x, this.y, this.w, this.h);
+        }
+        ctx.fill();
+        ctx.stroke();
+        
+        // Eyes
+        ctx.fillStyle = 'white';
+        ctx.fillRect(this.x + this.w*0.2, this.y + this.h*0.3, this.w*0.2, this.w*0.2);
+        ctx.fillRect(this.x + this.w*0.6, this.y + this.h*0.3, this.w*0.2, this.w*0.2);
+        ctx.fillStyle = 'black';
+        ctx.fillRect(this.x + this.w*0.25, this.y + this.h*0.35, this.w*0.1, this.w*0.1);
+        ctx.fillRect(this.x + this.w*0.65, this.y + this.h*0.35, this.w*0.1, this.w*0.1);
+    }
+}
+
+function spawnItem(x, y) {
+    if(Math.random() < 0.1) {
+        items.push({ x, y, type: 'hp', size: 15 });
+    }
+}
+
+function initLevel() {
+    gameActive = false;
+    enemies = [];
+    projectiles = [];
+    enemyProjectiles = [];
+    bossUi.classList.add('hidden');
+    
+    levelTitle.innerText = `LEVEL ${level}: ${levels[level-1].name}`;
+    levelTitle.style.opacity = 1;
+    levelEl.innerText = level;
+
+    setTimeout(() => {
+        levelTitle.style.opacity = 0;
+        gameActive = true;
+        spawnBoss();
+    }, 2000);
+}
+
+let bossActive = false;
+function spawnBoss() {
+    bossActive = false; 
+}
+
+function update() {
+    if(!gameActive) return;
+
+    // Movement
+    if((keys['ArrowLeft'] || keys['a']) && player.x > 0) player.x -= player.speed;
+    if((keys['ArrowRight'] || keys['d']) && player.x < canvas.width - player.w) player.x += player.speed;
+    if((keys['ArrowUp'] || keys['w']) && player.y > 0) player.y -= player.speed;
+    if((keys['ArrowDown'] || keys['s']) && player.y < canvas.height - player.h) player.y += player.speed;
+
+    // Shooting
+    if((keys[' '] || keys['mouse']) && frameCount - lastShot > 10) {
+        projectiles.push({ x: player.x + player.w/2, y: player.y, v: -7 });
+        lastShot = frameCount;
+    }
+
+    // Spawn regular enemies
+    if(!bossActive && frameCount % 60 === 0) {
+        if(enemies.filter(e => !e.isBoss).length < 5 + level) {
+            enemies.push(new Enemy(false));
+        }
+    }
+
+    // Progress to boss
+    if(!bossActive && score > level * 1000) {
+        bossActive = true;
+        const b = new Enemy(true);
+        enemies.push(b);
+        bossUi.classList.remove('hidden');
+    }
+
+    // Update Projectiles
+    projectiles.forEach((p, i) => {
+        p.y += p.v;
+        if(p.y < 0) projectiles.splice(i, 1);
+    });
+
+    enemyProjectiles.forEach((p, i) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        if(p.y > canvas.height || p.y < 0 || p.x < 0 || p.x > canvas.width) enemyProjectiles.splice(i, 1);
+        
+        // Collision with player
+        if(p.x > player.x && p.x < player.x + player.w && p.y > player.y && p.y < player.y + player.h) {
+            player.hp -= 5;
+            enemyProjectiles.splice(i, 1);
+            createExplosion(player.x + player.w/2, player.y + player.h/2, '#fff');
+        }
+    });
+
+    // Update Enemies
+    enemies.forEach((e, ei) => {
+        e.update();
+        if(e.y > canvas.height) enemies.splice(ei, 1);
+
+        // Player Collision
+        if(player.x < e.x + e.w && player.x + player.w > e.x && player.y < e.y + e.h && player.y + player.h > e.y) {
+            player.hp -= 0.5;
+        }
+
+        // Bullet Collision
+        projectiles.forEach((p, pi) => {
+            if(p.x > e.x && p.x < e.x + e.w && p.y > e.y && p.y < e.y + e.h) {
+                e.hp--;
+                projectiles.splice(pi, 1);
+                createExplosion(e.x + e.w/2, e.y + e.h/2, e.color);
+                
+                if(e.hp <= 0) {
+                    if(e.isBoss) {
+                        score += 500;
+                        nextLevel();
+                    } else {
+                        score += 100;
+                        spawnItem(e.x, e.y);
+                    }
+                    enemies.splice(ei, 1);
+                }
+            }
+        });
+
+        if(e.isBoss) {
+            bossHealthBar.style.width = (e.hp / e.maxHp * 100) + "%";
+        }
+    });
+
+    // Items
+    items.forEach((it, i) => {
+        it.y += 2;
+        if(player.x < it.x + it.size && player.x + player.w > it.x && player.y < it.y + it.size && player.y + player.h > it.y) {
+            player.hp = Math.min(100, player.hp + 20);
+            items.splice(i, 1);
+        }
+    });
+
+    particles.forEach((p, i) => {
+        p.update();
+        if(p.life <= 0) particles.splice(i, 1);
+    });
+
+    // UI & Death
+    hpEl.innerText = Math.ceil(player.hp);
+    scoreEl.innerText = score;
+    if(player.hp <= 0) gameOver();
+
+    frameCount++;
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Player
+    ctx.fillStyle = player.color;
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    ctx.strokeStyle = 'white';
+    ctx.strokeRect(player.x, player.y, player.w, player.h);
+    // Fork Prongs
+    ctx.fillStyle = '#bdc3c7';
+    ctx.fillRect(player.x + 5, player.y - 10, 4, 10);
+    ctx.fillRect(player.x + 13, player.y - 15, 4, 15);
+    ctx.fillRect(player.x + 21, player.y - 10, 4, 10);
+
+    // Projectiles
+    ctx.fillStyle = '#fff';
+    projectiles.forEach(p => ctx.fillRect(p.x - 2, p.y, 4, 10));
+    
+    ctx.fillStyle = '#f39c12';
+    enemyProjectiles.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+        ctx.fill();
+    });
+
+    items.forEach(it => {
+        ctx.fillStyle = '#2ecc71';
+        ctx.beginPath();
+        ctx.arc(it.x, it.y, it.size/2, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = 'white';
+        ctx.fillText("+", it.x - 4, it.y + 4);
+    });
+
+    enemies.forEach(e => e.draw());
+    particles.forEach(p => p.draw());
+}
+
+function createExplosion(x, y, color) {
+    for(let i=0; i<8; i++) particles.push(new Particle(x, y, color));
+}
+
+function nextLevel() {
+    if(level >= 10) {
+        victory();
+    } else {
+        level++;
+        initLevel();
+    }
+}
+
+function gameOver() {
+    gameActive = false;
+    overlay.classList.remove('hidden');
+    document.getElementById('msg-title').innerText = "GAME OVER";
+    document.getElementById('msg-desc').innerText = `The pasta overpowered you.\nScore: ${score}`;
+    startBtn.innerText = "TRY AGAIN";
+}
+
+function victory() {
+    gameActive = false;
+    overlay.classList.remove('hidden');
+    document.getElementById('msg-title').innerText = "CONGRATULATIONS!";
+    document.getElementById('msg-desc').innerHTML = `You saved Italian cuisine… mostly.<br><br><small>But somewhere… someone is making spaghetti with mayonnaise.</small>`;
+    startBtn.innerText = "PLAY AGAIN";
+    level = 1;
+    score = 0;
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+// Controls
+window.addEventListener('keydown', e => keys[e.key] = true);
+window.addEventListener('keyup', e => keys[e.key] = false);
+canvas.addEventListener('mousedown', () => keys['mouse'] = true);
+window.addEventListener('mouseup', () => keys['mouse'] = false);
+
+startBtn.addEventListener('click', () => {
+    overlay.classList.add('hidden');
+    player.hp = 100;
+    score = 0;
+    level = 1;
+    initLevel();
+});
+
+loop();
+
+</script>
+</body>
+</html>

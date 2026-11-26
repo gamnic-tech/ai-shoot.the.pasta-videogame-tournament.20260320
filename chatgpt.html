@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Shoot the Pasta</title>
+<style>
+body{
+margin:0;
+background:#111;
+color:white;
+font-family:Arial;
+overflow:hidden;
+}
+#ui{
+position:absolute;
+top:10px;
+left:10px;
+font-size:18px;
+}
+#message{
+position:absolute;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+text-align:center;
+font-size:28px;
+display:none;
+}
+button{
+padding:10px 20px;
+font-size:18px;
+cursor:pointer;
+margin-top:10px;
+}
+canvas{
+display:block;
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="ui">
+Health: <span id="health">100</span> |
+Score: <span id="score">0</span> |
+Level: <span id="level">1</span>
+</div>
+
+<div id="message">
+<div id="msgText"></div>
+<button onclick="startGame()">Start Game</button>
+</div>
+
+<script>
+
+const canvas = document.getElementById("game")
+const ctx = canvas.getContext("2d")
+canvas.width = window.innerWidth
+canvas.height = window.innerHeight
+
+const levelNames = [
+"Spaghetti Carbonara",
+"Pesto Pasta",
+"Lasagna",
+"Spaghetti and Meatballs",
+"Butter Noodles",
+"Mac and Cheese",
+"Ranch Dressing Pasta",
+"Microwave Pasta",
+"Fettuccine Alfredo",
+"Ketchup and Hot Dog Pasta"
+]
+
+let player
+let keys={}
+let bullets=[]
+let enemies=[]
+let enemyBullets=[]
+let items=[]
+let score=0
+let level=1
+let boss=null
+let gameRunning=false
+let spawnTimer=0
+
+document.addEventListener("keydown",e=>keys[e.key]=true)
+document.addEventListener("keyup",e=>keys[e.key]=false)
+document.addEventListener("mousedown",shoot)
+
+function showMessage(text,button=true){
+document.getElementById("msgText").innerText=text
+document.getElementById("message").style.display="block"
+document.querySelector("#message button").style.display = button?"inline-block":"none"
+}
+
+function hideMessage(){
+document.getElementById("message").style.display="none"
+}
+
+showMessage("Shoot the Pasta")
+
+function startGame(){
+hideMessage()
+gameRunning=true
+score=0
+level=1
+player={
+x:canvas.width/2,
+y:canvas.height/2,
+size:20,
+speed:5,
+health:100
+}
+bullets=[]
+enemies=[]
+enemyBullets=[]
+items=[]
+boss=null
+spawnTimer=0
+updateUI()
+spawnLevel()
+}
+
+function updateUI(){
+document.getElementById("health").innerText=Math.max(0,Math.floor(player.health))
+document.getElementById("score").innerText=score
+document.getElementById("level").innerText=level
+}
+
+function shoot(){
+if(!gameRunning)return
+bullets.push({
+x:player.x,
+y:player.y,
+vx:0,
+vy:-10,
+size:6
+})
+}
+
+function spawnEnemy(){
+let speed=1+level*0.4
+enemies.push({
+x:Math.random()*canvas.width,
+y:-20,
+size:20+Math.random()*10,
+vx:(Math.random()-0.5)*speed,
+vy:speed,
+health:10+level*5
+})
+}
+
+function spawnBoss(){
+boss={
+x:canvas.width/2,
+y:120,
+size:80,
+health:200+level*80,
+attackTimer:0
+}
+}
+
+function spawnLevel(){
+if(level<=10){
+spawnTimer=0
+enemies=[]
+enemyBullets=[]
+items=[]
+spawnBoss()
+}
+}
+
+function spawnItem(x,y){
+if(Math.random()<0.3){
+items.push({
+x,y,
+size:12
+})
+}
+}
+
+function update(){
+if(!gameRunning)return
+
+// movement
+if(keys["w"]||keys["ArrowUp"])player.y-=player.speed
+if(keys["s"]||keys["ArrowDown"])player.y+=player.speed
+if(keys["a"]||keys["ArrowLeft"])player.x-=player.speed
+if(keys["d"]||keys["ArrowRight"])player.x+=player.speed
+
+player.x=Math.max(0,Math.min(canvas.width,player.x))
+player.y=Math.max(0,Math.min(canvas.height,player.y))
+
+// bullets
+bullets.forEach(b=>{
+b.y+=b.vy
+})
+
+// enemies
+spawnTimer++
+if(spawnTimer>60){
+spawnEnemy()
+spawnTimer=0
+}
+
+enemies.forEach(e=>{
+e.x+=e.vx
+e.y+=e.vy
+
+if(Math.random()<0.01+level*0.002){
+enemyBullets.push({
+x:e.x,
+y:e.y,
+vx:(Math.random()-0.5)*4,
+vy:3+level*0.3,
+size:6
+})
+}
+})
+
+// boss
+if(boss){
+boss.attackTimer++
+if(boss.attackTimer>40){
+for(let i=0;i<5+level;i++){
+enemyBullets.push({
+x:boss.x,
+y:boss.y,
+vx:(Math.random()-0.5)*6,
+vy:4,
+size:8
+})
+}
+boss.attackTimer=0
+}
+}
+
+// enemy bullets
+enemyBullets.forEach(b=>{
+b.x+=b.vx
+b.y+=b.vy
+})
+
+// collisions bullets-enemies
+bullets.forEach(b=>{
+enemies.forEach(e=>{
+let dx=b.x-e.x
+let dy=b.y-e.y
+if(Math.hypot(dx,dy)<e.size){
+e.health-=10
+b.y=-100
+if(e.health<=0){
+score+=10
+spawnItem(e.x,e.y)
+e.dead=true
+}
+}
+})
+
+if(boss){
+let dx=b.x-boss.x
+let dy=b.y-boss.y
+if(Math.hypot(dx,dy)<boss.size){
+boss.health-=10
+b.y=-100
+if(boss.health<=0){
+score+=100
+boss=null
+level++
+if(level>10){
+endGame()
+return
+}
+showMessage("Level "+level+": "+levelNames[level-1],false)
+setTimeout(()=>{
+hideMessage()
+spawnLevel()
+},2000)
+}
+}
+}
+
+})
+
+// remove dead enemies
+enemies=enemies.filter(e=>!e.dead && e.y<canvas.height+50)
+
+// enemy bullets collision
+enemyBullets.forEach(b=>{
+let dx=b.x-player.x
+let dy=b.y-player.y
+if(Math.hypot(dx,dy)<player.size){
+player.health-=10
+b.y=canvas.height+100
+}
+})
+
+// item pickup
+items.forEach(i=>{
+let dx=i.x-player.x
+let dy=i.y-player.y
+if(Math.hypot(dx,dy)<player.size){
+player.health=Math.min(100,player.health+20)
+i.dead=true
+}
+})
+
+items=items.filter(i=>!i.dead)
+
+if(player.health<=0){
+gameRunning=false
+showMessage("Game Over")
+}
+
+updateUI()
+}
+
+function drawCircle(x,y,r,color){
+ctx.fillStyle=color
+ctx.beginPath()
+ctx.arc(x,y,r,0,Math.PI*2)
+ctx.fill()
+}
+
+function draw(){
+ctx.fillStyle="#111"
+ctx.fillRect(0,0,canvas.width,canvas.height)
+
+// player
+drawCircle(player.x,player.y,player.size,"yellow")
+
+// bullets
+bullets.forEach(b=>{
+drawCircle(b.x,b.y,b.size,"white")
+})
+
+// enemies
+enemies.forEach(e=>{
+drawCircle(e.x,e.y,e.size,"orange")
+})
+
+// enemy bullets
+enemyBullets.forEach(b=>{
+drawCircle(b.x,b.y,b.size,"red")
+})
+
+// items
+items.forEach(i=>{
+drawCircle(i.x,i.y,i.size,"lime")
+})
+
+// boss
+if(boss){
+drawCircle(boss.x,boss.y,boss.size,"purple")
+ctx.fillStyle="white"
+ctx.fillText("BOSS",boss.x-20,boss.y-boss.size-10)
+}
+}
+
+function endGame(){
+gameRunning=false
+showMessage("You saved Italian cuisine… mostly.\n\nBut somewhere… someone is making spaghetti with mayonnaise.")
+}
+
+function loop(){
+if(gameRunning){
+update()
+draw()
+}
+requestAnimationFrame(loop)
+}
+
+loop()
+
+</script>
+</body>
+</html>

@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shoot the Pasta!</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Boogaloo&family=Fredoka+One&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a0a00;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'Boogaloo', cursive;
+  }
+  #gameContainer {
+    position: relative;
+    width: 800px;
+    height: 600px;
+  }
+  #gameCanvas {
+    display: block;
+    border: 4px solid #ff6b00;
+    box-shadow: 0 0 40px #ff6b00, 0 0 80px #ff3300;
+    border-radius: 4px;
+  }
+  #hud {
+    position: absolute;
+    top: 10px; left: 10px;
+    color: #fff;
+    font-size: 20px;
+    text-shadow: 2px 2px 0 #000;
+    pointer-events: none;
+  }
+  #scoreDisplay {
+    position: absolute;
+    top: 10px; right: 10px;
+    color: #ffe000;
+    font-size: 22px;
+    text-shadow: 2px 2px 0 #000;
+    font-family: 'Fredoka One', cursive;
+  }
+  #overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.88);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    text-align: center;
+    pointer-events: all;
+    z-index: 10;
+  }
+  #overlay h1 {
+    font-family: 'Fredoka One', cursive;
+    font-size: 52px;
+    color: #ff6b00;
+    text-shadow: 3px 3px 0 #000, 0 0 20px #ff3300;
+    margin-bottom: 8px;
+    animation: pulse 1.5s infinite alternate;
+  }
+  #overlay h2 {
+    font-family: 'Fredoka One', cursive;
+    font-size: 28px;
+    color: #ffe000;
+    margin-bottom: 16px;
+  }
+  #overlay p {
+    font-size: 20px;
+    color: #ccc;
+    margin: 5px 0;
+    max-width: 580px;
+  }
+  #startBtn {
+    margin-top: 22px;
+    padding: 13px 38px;
+    font-family: 'Fredoka One', cursive;
+    font-size: 24px;
+    background: #ff6b00;
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 0 20px #ff3300;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  #startBtn:hover { transform: scale(1.08); box-shadow: 0 0 30px #ff6b00; }
+  #bossBar {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 420px;
+    display: none;
+  }
+  #bossLabel {
+    color: #ff3300;
+    font-family: 'Fredoka One', cursive;
+    font-size: 17px;
+    text-align: center;
+    text-shadow: 1px 1px 0 #000;
+    margin-bottom: 4px;
+  }
+  #bossBarBg {
+    background: #333;
+    border-radius: 10px;
+    height: 18px;
+    border: 2px solid #ff3300;
+    overflow: hidden;
+  }
+  #bossBarFill {
+    height: 100%;
+    background: linear-gradient(90deg, #ff3300, #ff6b00);
+    border-radius: 8px;
+    transition: width 0.1s;
+    box-shadow: 0 0 8px #ff3300;
+  }
+  @keyframes pulse {
+    from { text-shadow: 3px 3px 0 #000, 0 0 20px #ff3300; }
+    to { text-shadow: 3px 3px 0 #000, 0 0 40px #ff6b00, 0 0 60px #ff3300; }
+  }
+  #levelBanner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'Fredoka One', cursive;
+    font-size: 38px;
+    color: #ffe000;
+    text-shadow: 3px 3px 0 #000, 0 0 20px #ff6b00;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s;
+    text-align: center;
+    z-index: 5;
+    line-height: 1.4;
+  }
+  #chargeHud {
+    position: absolute;
+    bottom: 44px;
+    left: 10px;
+    pointer-events: none;
+  }
+  #chargeLabel {
+    color: #aad4ff;
+    font-family: 'Fredoka One', cursive;
+    font-size: 14px;
+    text-shadow: 1px 1px 0 #000;
+    margin-bottom: 3px;
+  }
+  #chargeBarBg {
+    width: 160px;
+    height: 14px;
+    background: #111;
+    border-radius: 7px;
+    border: 2px solid #2255aa;
+    overflow: hidden;
+    box-shadow: 0 0 8px #0044cc44;
+  }
+  #chargeBarFill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #1a6fff, #00cfff, #aaeeff);
+    border-radius: 6px;
+    transition: width 0.1s, background 0.3s;
+    box-shadow: 0 0 8px #00cfff88;
+  }
+  #chargeBarFill.full {
+    background: linear-gradient(90deg, #ffe000, #ffffff, #ffe000);
+    box-shadow: 0 0 16px #ffe000cc;
+    animation: chargePulse 0.6s infinite alternate;
+  }
+  @keyframes chargePulse {
+    from { box-shadow: 0 0 10px #ffe000cc; }
+    to   { box-shadow: 0 0 28px #ffffff, 0 0 48px #ffe000; }
+  }
+</style>
+</head>
+<body>
+<div id="gameContainer">
+  <canvas id="gameCanvas" width="800" height="600"></canvas>
+  <div id="hud">
+    <div id="healthDisplay">❤️❤️❤️❤️❤️</div>
+    <div id="levelDisplay">Level 1: Spaghetti Carbonara</div>
+  </div>
+  <div id="scoreDisplay">Score: 0</div>
+  <div id="bossBar">
+    <div id="bossLabel">BOSS</div>
+    <div id="bossBarBg"><div id="bossBarFill" style="width:100%"></div></div>
+  </div>
+  <div id="levelBanner"></div>
+  <div id="chargeHud">
+    <div id="chargeLabel">⚡ SPECIAL  [E / Right-Click]</div>
+    <div id="chargeBarBg"><div id="chargeBarFill"></div></div>
+  </div>
+  <div id="overlay">
+    <h1>🍝 Shoot the Pasta!</h1>
+    <p style="color:#ffe000;font-size:22px;margin-bottom:8px">Italian cuisine is under attack by sentient pasta!</p>
+    <p><b style="color:#fff">WASD</b> or <b style="color:#fff">Arrow Keys</b> — Move</p>
+    <p><b style="color:#fff">Left Click</b> or <b style="color:#fff">Spacebar</b> — Shoot (aim with mouse)</p>
+    <p><b style="color:#aad4ff">E</b> or <b style="color:#aad4ff">Right Click</b> — <b style="color:#ffe000">Special Attack</b> (fill charge by shooting!)</p>
+    <p>10 increasingly cursed pasta levels await</p>
+    <p style="color:#ff6b6b;margin-top:8px">⚠️ Level 10 is… something special.</p>
+    <button id="startBtn">Let's-a Go! 🍴</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const healthDisplay = document.getElementById('healthDisplay');
+const levelDisplay = document.getElementById('levelDisplay');
+const scoreDisplay = document.getElementById('scoreDisplay');
+const bossBar = document.getElementById('bossBar');
+const bossBarFill = document.getElementById('bossBarFill');
+const bossLabel = document.getElementById('bossLabel');
+const levelBanner = document.getElementById('levelBanner');
+
+const W = 800, H = 600;
+let gameState = 'menu';
+let score = 0, playerHealth = 5, maxHealth = 5;
+let currentLevel = 0;
+let frameCount = 0;
+let mouseX = W/2, mouseY = H/2;
+let mouseDown = false;
+let keys = {};
+let particles = [], floatingTexts = [];
+let screenShake = 0;
+
+const LEVELS = [
+  { name:"Spaghetti Carbonara",  sub:"The Egg Awakens",          color:'#f5c518', bg:['#1a1200','#2a1e00'] },
+  { name:"Pesto Pasta",          sub:"Green Menace",             color:'#4caf50', bg:['#0a1a00','#0f2a00'] },
+  { name:"Lasagna",              sub:"Many Layers of Pain",      color:'#c0392b', bg:['#1a0500','#2a0800'] },
+  { name:"Spaghetti & Meatballs",sub:"Rolling Thunder",         color:'#8B4513', bg:['#110800','#1e0c00'] },
+  { name:"Butter Noodles",       sub:"Slippery When Wet",        color:'#FFD700', bg:['#1a1500','#2a2000'] },
+  { name:"Mac and Cheese",       sub:"Orange You Dead",          color:'#FF8C00', bg:['#1a0c00','#2a1200'] },
+  { name:"Ranch Dressing Pasta", sub:"Cursed Begins Here",       color:'#d4d4b0', bg:['#0a0a0a','#111108'] },
+  { name:"Microwave Pasta",      sub:"3 Minutes on HIGH",        color:'#9B59B6', bg:['#0d0014','#140020'] },
+  { name:"Fettuccine Alfredo",   sub:"The White Menace",         color:'#fff5e0', bg:['#0d0d0d','#1a1610'] },
+  { name:"Ketchup & Hot Dog Pasta", sub:"THE FINAL CURSE",       color:'#c0392b', bg:['#1a0000','#0a0010'] },
+];
+
+// =========================================================
+// Player
+// =========================================================
+const player = {
+  x: W/2, y: H - 80,
+  w: 36, h: 36,
+  speed: 230,
+  invincible: 0,
+  shootCooldown: 0,
+  trail: []
+};
+
+let bullets = [], enemyBullets = [], enemies = [], boss = null, bossMaxHp = 0, items = [];
+let levelEnemiesSpawned = 0, levelEnemiesKilled = 0, levelEnemyTarget = 20;
+let bossSpawned = false;
+let spawnTimer = 0;
+let bannerTimeout = null;
+
+// =========================================================
+// Charge system
+// =========================================================
+const CHARGE_MAX = 20;     // shots to fill bar
+const CHARGE_SHOT_GAIN = 1;
+let chargeAmount = 0;
+let chargeCooldown = 0;    // prevents immediately re-using special
+const chargeBarFillEl = document.getElementById('chargeBarFill');
+
+function addCharge(amount) {
+  chargeAmount = Math.min(CHARGE_MAX, chargeAmount + amount);
+  updateChargeHUD();
+}
+
+function updateChargeHUD() {
+  const pct = (chargeAmount / CHARGE_MAX) * 100;
+  chargeBarFillEl.style.width = pct + '%';
+  if (chargeAmount >= CHARGE_MAX) {
+    chargeBarFillEl.classList.add('full');
+  } else {
+    chargeBarFillEl.classList.remove('full');
+  }
+}
+
+function trySpecial() {
+  if (chargeAmount < CHARGE_MAX) return;
+  if (chargeCooldown > 0) return;
+  chargeAmount = 0;
+  chargeCooldown = 0.5;
+  updateChargeHUD();
+  fireSpecialAttack();
+}
+
+function fireSpecialAttack() {
+  // 16-way bullet ring burst from player
+  const ringCount = 16;
+  for (let i = 0; i < ringCount; i++) {
+    const a = (Math.PI * 2 / ringCount) * i;
+    bullets.push({
+      x: player.x, y: player.y,
+      vx: Math.cos(a) * 620, vy: Math.sin(a) * 620,
+      r: 11, dmg: 4, special: true
+    });
+  }
+  // Aimed beam — triple heavy shot toward cursor
+  const dx = mouseX - player.x, dy = mouseY - player.y;
+  const len = Math.sqrt(dx*dx + dy*dy) || 1;
+  for (let spread = -1; spread <= 1; spread++) {
+    const a = Math.atan2(dy, dx) + spread * 0.18;
+    bullets.push({
+      x: player.x, y: player.y,
+      vx: Math.cos(a) * 720, vy: Math.sin(a) * 720,
+      r: 14, dmg: 6, special: true
+    });
+  }
+  // Visual flash
+  spawnParticle(player.x, player.y, '#ffffff', 28, 0.55, 260, 10);
+  spawnParticle(player.x, player.y, '#00cfff', 20, 0.4, 180, 7);
+  spawnParticle(player.x, player.y, '#ffe000', 14, 0.35, 140, 6);
+  screenShake = 0.3;
+  spawnFloatingText(player.x, player.y - 30, '⚡ SPECIAL!', '#ffe000', 26);
+}
+
+// =========================================================
+// Input
+// =========================================================
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if(e.code === 'Space') { e.preventDefault(); }
+  if(e.code === 'KeyE' && (gameState==='playing'||gameState==='boss')) { trySpecial(); }
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+canvas.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  mouseX = e.clientX - r.left;
+  mouseY = e.clientY - r.top;
+});
+canvas.addEventListener('mousedown', e => {
+  if(e.button === 0) mouseDown = true;
+  if(e.button === 2 && (gameState==='playing'||gameState==='boss')) trySpecial();
+});
+canvas.addEventListener('mouseup', e => { if(e.button===0) mouseDown = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// =========================================================
+// Shooting
+// =========================================================
+function tryShoot() {
+  if(player.shootCooldown > 0) return;
+  const dx = mouseX - player.x, dy = mouseY - player.y;
+  const len = Math.sqrt(dx*dx+dy*dy)||1;
+  bullets.push({ x:player.x, y:player.y, vx:(dx/len)*540, vy:(dy/len)*540, r:7, dmg:1 });
+  player.shootCooldown = 0.16;
+  spawnParticle(player.x, player.y, '#00cfff', 3, 0.2, 60);
+  addCharge(CHARGE_SHOT_GAIN);
+}
+
+// =========================================================
+// Particles & Floating Text
+// =========================================================
+function spawnParticle(x, y, color, count=8, life=0.6, speed=120, size=5) {
+  for(let i=0;i<count;i++){
+    const a = Math.random()*Math.PI*2;
+    const s = (Math.random()*0.5+0.5)*speed;
+    particles.push({ x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, color, life, maxLife:life, size:size*(Math.random()*0.5+0.75) });
+  }
+}
+function spawnFloatingText(x, y, text, color='#ffe000', size=22) {
+  floatingTexts.push({ x, y, text, color, size, life:1.2, vy:-55 });
+}
+
+// =========================================================
+// Enemy creation
+// =========================================================
+function makeEnemy(type, x, y) {
+  const b = { x, y, vx:0, vy:0, hp:1, maxHp:1, r:16, color:'#fff', type, t:0, dead:false, shootTimer:99 };
+  switch(type) {
+    case 'noodle':       return {...b, hp:2,maxHp:2,r:14,color:'#f5c518',vy:65+Math.random()*35,vx:(Math.random()-0.5)*70};
+    case 'egg':          return {...b, hp:1,maxHp:1,r:13,color:'#fffbe6',vy:70,shootTimer:2+Math.random()*2};
+    case 'bacon':        return {...b, hp:2,maxHp:2,r:15,color:'#c0392b',vy:55,vx:85*Math.sign(Math.random()-0.5)};
+    case 'pestoblob':    return {...b, hp:2,maxHp:2,r:17,color:'#27ae60',vy:45,vx:Math.cos(Math.random()*Math.PI*2)*55};
+    case 'basil':        return {...b, hp:1,maxHp:1,r:11,color:'#2ecc71',vy:95};
+    case 'layer':        return {...b, hp:3,maxHp:3,r:22,color:'#c0392b',vy:40,shootTimer:2+Math.random()};
+    case 'meatball':     return {...b, hp:3,maxHp:3,r:20,color:'#8B4513',vy:0,vx:120*Math.sign(Math.random()-0.5)};
+    case 'spaghetti':    return {...b, hp:2,maxHp:2,r:13,color:'#f5c518',vy:75,vx:(Math.random()-0.5)*95};
+    case 'butternoodle': return {...b, hp:1,maxHp:1,r:14,color:'#FFD700',vy:115};
+    case 'macaroni':     return {...b, hp:2,maxHp:2,r:15,color:'#FF8C00',vy:0,vx:0,orbitR:55+Math.random()*35,orbitCY:y+90,orbitCX:x};
+    case 'cheeseball':   return {...b, hp:1,maxHp:1,r:12,color:'#ffb300',vy:85};
+    case 'ranchdrop':    return {...b, hp:1,maxHp:1,r:11,color:'#e8e8d0',vy:120,shootTimer:1.5+Math.random()};
+    case 'microwave':    return {...b, hp:2,maxHp:2,r:17,color:'#9B59B6',vy:55,vx:(Math.random()-0.5)*90};
+    case 'alfredocloud': return {...b, hp:2,maxHp:2,r:19,color:'#fff5e0',vy:35,vx:(Math.random()-0.5)*60};
+    case 'hotdog':       return {...b, hp:2,maxHp:2,r:17,color:'#c0392b',vy:65,vx:100*Math.sign(Math.random()-0.5)};
+    case 'ketchup':      return {...b, hp:1,maxHp:1,r:10,color:'#e74c3c',vy:145};
+    default:             return b;
+  }
+}
+
+function getEnemyTypes(lvl) {
+  return [
+    ['noodle','egg','bacon','noodle'],
+    ['pestoblob','basil','pestoblob','basil'],
+    ['layer','layer','egg','noodle'],
+    ['meatball','spaghetti','meatball','spaghetti'],
+    ['butternoodle','butternoodle','spaghetti','noodle'],
+    ['macaroni','cheeseball','macaroni','cheeseball'],
+    ['ranchdrop','ranchdrop','noodle','cheeseball'],
+    ['microwave','microwave','cheeseball','ranchdrop'],
+    ['alfredocloud','alfredocloud','layer','egg'],
+    ['hotdog','ketchup','hotdog','ketchup','meatball']
+  ][lvl];
+}
+
+// =========================================================
+// Boss creation
+// =========================================================
+function createBoss(lvl) {
+  const defs = [
+    {name:"King Carbonara",            hp:180, r:44, color:'#f5c518', pattern:'carbonara'},
+    {name:"The Pesto Hydra",           hp:220, r:48, color:'#27ae60', pattern:'pesto'},
+    {name:"Lasagna Overlord",          hp:260, r:52, color:'#c0392b', pattern:'lasagna'},
+    {name:"The Mighty Meatball",       hp:300, r:58, color:'#6d3a1e', pattern:'meatball'},
+    {name:"Butter Elemental",          hp:270, r:50, color:'#FFD700', pattern:'butter'},
+    {name:"Mac Daddy Supreme",         hp:340, r:56, color:'#FF8C00', pattern:'mac'},
+    {name:"Ranch Demon Lord",          hp:310, r:52, color:'#c8c8a8', pattern:'ranch'},
+    {name:"Microwave God",             hp:370, r:58, color:'#8e44ad', pattern:'microwave'},
+    {name:"Alfredo the Eternal",       hp:400, r:62, color:'#fffbe6', pattern:'alfredo'},
+    {name:"THE KETCHUP HOT DOG ABOMINATION", hp:500, r:70, color:'#8B0000', pattern:'cursed'}
+  ];
+  const d = defs[lvl];
+  bossMaxHp = d.hp;
+  return { x:W/2, y:120, hp:d.hp, maxHp:d.hp, r:d.r, color:d.color, name:d.name, pattern:d.pattern,
+           vx:70, vy:0, t:0, shootTimer:1.2, dead:false, rage:false };
+}
+
+// =========================================================
+// Boss shoot patterns
+// =========================================================
+function bossShoot(b) {
+  const bx=b.x, by=b.y+b.r*0.5;
+  const rage=b.rage;
+  const aimed=(spd,col,ox=0,oy=0,dmg=1)=>{
+    const dx=player.x-bx+ox,dy=player.y-by+oy,l=Math.sqrt(dx*dx+dy*dy)||1;
+    enemyBullets.push({x:bx,y:by,vx:(dx/l)*spd,vy:(dy/l)*spd,r:9,color:col,dmg,t:0});
+  };
+  const spread=(n,spd,col,dmg=1,angleSpread=0.28)=>{
+    for(let i=0;i<n;i++){
+      const a=Math.PI/2+(i-(n-1)/2)*angleSpread;
+      enemyBullets.push({x:bx,y:by,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,r:8,color:col,dmg,t:0});
+    }
+  };
+  const circle=(n,spd,col,dmg=1,offset=0)=>{
+    for(let i=0;i<n;i++){
+      const a=(Math.PI*2/n)*i+offset+b.t*0.5;
+      enemyBullets.push({x:bx,y:by,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,r:8,color:col,dmg,t:0});
+    }
+  };
+  switch(b.pattern) {
+    case 'carbonara':
+      spread(rage?7:4,210,'#f5c518');
+      if(rage) aimed(260,'#fffbe6');
+      break;
+    case 'pesto':
+      circle(rage?10:6,190,'#27ae60');
+      if(rage) aimed(280,'#2ecc71',0,0,2);
+      break;
+    case 'lasagna':
+      spread(rage?9:5,215,'#c0392b');
+      if(b.t%4<0.2) circle(8,155,'#e74c3c');
+      break;
+    case 'meatball':
+      aimed(275,'#8B4513'); aimed(275,'#8B4513',-45); aimed(275,'#8B4513',45);
+      if(rage) aimed(290,'#c0392b',0,0,2);
+      break;
+    case 'butter':
+      spread(rage?8:5,185,'#FFD700');
+      circle(rage?10:6,155,'#ffe066');
+      break;
+    case 'mac':
+      circle(rage?14:8,205,'#FF8C00');
+      aimed(295,'#ffb300',0,0,2);
+      break;
+    case 'ranch':
+      for(let i=0;i<(rage?5:3);i++) aimed(240+i*30,'#d4d4b0',Math.random()*90-45);
+      break;
+    case 'microwave':
+      circle(rage?16:8,225,'#9B59B6');
+      if(rage) spread(6,280,'#e056f7',2);
+      break;
+    case 'alfredo':
+      spread(rage?10:6,200,'#fffbe6');
+      circle(rage?12:7,170,'#fff5e0');
+      if(rage) aimed(310,'#ffcc00',0,0,2);
+      break;
+    case 'cursed':
+      circle(rage?22:12,230,'#c0392b');
+      aimed(310,'#e74c3c',0,0,2);
+      spread(rage?8:5,260,'#ffb300');
+      if(rage){ circle(14,200,'#ff69b4'); aimed(360,'#fff',0,0,3); }
+      break;
+  }
+}
+
+// =========================================================
+// Draw helpers
+// =========================================================
+function drawBg() {
+  const lvl=LEVELS[currentLevel];
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,lvl.bg[0]); g.addColorStop(1,lvl.bg[1]);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // subtle floating specks
+  ctx.globalAlpha=0.06;
+  ctx.fillStyle=lvl.color;
+  for(let i=0;i<28;i++){
+    const x=((i*139+frameCount*0.25)%W), y=((i*101+frameCount*0.4)%H);
+    ctx.beginPath(); ctx.arc(x,y,2.5,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawPlayer() {
+  if(player.invincible>0 && Math.floor(frameCount/4)%2===0) return;
+  ctx.save(); ctx.translate(player.x,player.y);
+  // Glow
+  ctx.shadowColor='#00cfff'; ctx.shadowBlur=16;
+  ctx.fillStyle='#00cfff';
+  ctx.beginPath(); ctx.moveTo(0,-20); ctx.lineTo(16,14); ctx.lineTo(0,8); ctx.lineTo(-16,14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#0088bb';
+  ctx.fillRect(-5,-10,10,18);
+  // Fork prongs
+  ctx.shadowBlur=0;
+  ctx.strokeStyle='#ffe000'; ctx.lineWidth=2.5; ctx.lineCap='round';
+  for(let i=-1;i<=1;i++){
+    ctx.beginPath(); ctx.moveTo(i*5,-20); ctx.lineTo(i*5,-32); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawEnemyBody(e) {
+  ctx.save(); ctx.translate(e.x,e.y);
+  const t=e.t||0;
+  switch(e.type) {
+    case 'noodle': case 'spaghetti': case 'butternoodle': {
+      ctx.strokeStyle=e.color; ctx.lineWidth=5; ctx.lineCap='round';
+      ctx.beginPath();
+      for(let i=-20;i<=20;i+=2){
+        const y=Math.sin((i/7)+t*3)*8;
+        i===-20?ctx.moveTo(i,y):ctx.lineTo(i,y);
+      }
+      ctx.stroke();
+      ctx.fillStyle=e.color; ctx.beginPath(); ctx.arc(0,0,9,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(-3,-2,2.5,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(3,-2,2.5,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#000'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.arc(0,3,3.5,0,Math.PI); ctx.stroke();
+      break;
+    }
+    case 'egg': {
+      ctx.fillStyle='#fffbe6'; ctx.beginPath(); ctx.ellipse(0,0,11,14,0,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#e8c96d'; ctx.lineWidth=1.5; ctx.stroke();
+      ctx.fillStyle='#f39c12'; ctx.beginPath(); ctx.arc(0,2,5,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(-4,-4,2,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(4,-4,2,0,Math.PI*2); ctx.fill();
+      break;
+    }
+    case 'bacon': {
+      ctx.strokeStyle='#c0392b'; ctx.lineWidth=7; ctx.lineCap='round';
+      ctx.beginPath();
+      for(let i=0;i<5;i++){const x=(i-2)*8,y=Math.sin(i*1.2+t)*10; i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}
+      ctx.stroke();
+      ctx.fillStyle='#c0392b'; ctx.beginPath(); ctx.arc(0,0,9,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(-3,-3,2,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(3,-3,2,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#000'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(0,2,4,0,Math.PI); ctx.stroke();
+      break;
+    }
+    case 'pestoblob': {
+      ctx.fillStyle=e.color;
+      ctx.beginPath();
+      for(let i=0;i<12;i++){
+        const a=(i/12)*Math.PI*2, r=e.r+Math.sin(i*2.1+t*3)*5;
+        i===0?ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r):ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(-6,-4,3,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(6,-4,3,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#000'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(0,4,5,Math.PI,0); ctx.stroke();
+      break;
+    }
+    case 'basil': {
+      ctx.fillStyle='#27ae60';
+      ctx.save(); ctx.rotate(Math.sin(t*2)*0.3);
+      ctx.beginPath(); ctx.ellipse(0,0,8,13,0,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(-3,-2,1.5,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(3,-2,1.5,0,Math.PI*2); ctx.fill();
+      break;
+    }
+    case 'layer': {
+      for(let i=0;i<4;i++){
+        ctx.fillStyle=i%2===0?'#c0392b':'#f5cba7';
+        ctx.fillRect(-e.r,-e.r+i*12,e.r*2,12);
+      }
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(-8,-8,3,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(8,-8,3,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#000'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,-2,6,0,Math.PI); ctx.stroke();
+      break;
+    }
+    case 'meatball': {
+      const g=ctx.createRadialGradient(-e.r*0.3,-e.r*0.3,1,0,0,e.r);
+      g.addColorStop(0,'#b5651d'); g.addColorStop(1,'#5d2c0e');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,e.r,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#3d1a08'; ctx.lineWidth=1.5; ctx.stroke();
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(-7,-6,3,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(7,-6,3,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#000'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,3,5,0,Math.PI); ctx.stroke();
+      break;
+    }
+    case 'macaroni': {
+      ctx.strokeStyle='#FF8C00'; ctx.lineWidth=7; ctx.lineCap='round';
+      ctx.beginPath(); ctx.arc(0,0,12,t,t+Math.PI*1.4); ctx.stroke();
+      ctx.fillStyle='#ffb300'; ctx.beginPath(); ctx.arc(0,0,8,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(-3,-3,2,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(3,-3,2,0,Math.PI*2); ctx.fill();
+      break;
+    }
+    case 'cheeseball': {
+      ctx.fillStyle='#ffb300'; ctx.beginPath(); ctx.arc(0,0,e.r,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#ff8c00'; ctx.beginPath(); ctx.arc(3,3,4,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-5,-2,3,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(-4,-5,2,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(4,-5,2,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#000'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(0,2,4,0,Math.PI); ctx.stroke();
+      break;
+    }
+    case 'ranchdrop': {
+      ctx.fillStyle='#e8e8d0';
+      ctx.beginPath(); ctx.moveTo(0,-13); ctx.bezierCurveTo(11,-13,13,0,0,13); ctx.bezierCurveTo(-13,0,-11,-13,0,-13);
+      ctx.fill(); ctx.strokeStyle='#b8b8a0'; ctx.lineWidth=1.5; ctx.stroke();
+      ctx.fillStyle='#444'; ctx.beginPath(); ctx.arc(-3,-2,2,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(3,-2,2,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#444'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(0,3,3.5,0,Math.PI); ctx.stroke();
+      break;
+    }
+    case 'microwave': {
+      ctx.fillStyle='#1c1c1c'; ctx.beginPath(); ctx.roundRect(-18,-14,36,28,4); ctx.fill();
+      ctx.fillStyle=e.color; ctx.strokeStyle=e.color; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.roundRect(-14,-11,22,18,3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.roundRect(-13,-10,20,16,2); ctx.fill();
+      ctx.fillStyle=e.color; ctx.font='9px monospace'; ctx.textAlign='center'; ctx.fillText('DING!',0,4);
+      break;
+    }
+    case 'alfredocloud': {
+      ctx.globalAlpha=0.88;
+      ctx.fillStyle='#fff5e0';
+      for(let c=0;c<5;c++){
+        const cx=Math.cos(c/5*Math.PI*2)*10,cy=Math.sin(c/5*Math.PI*2)*6;
+        ctx.beginPath(); ctx.arc(cx,cy,12,0,Math.PI*2); ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(0,0,16,0,Math.PI*2); ctx.fill();
+      ctx.globalAlpha=1;
+      ctx.fillStyle='#888'; ctx.beginPath(); ctx.arc(-5,-3,2.5,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(5,-3,2.5,0,Math.PI*2); ctx.fill();
+      break;
+    }
+    case 'hotdog': {
+      ctx.fillStyle='#c0392b'; ctx.beginPath(); ctx.ellipse(0,0,20,10,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#e9c46a'; ctx.beginPath(); ctx.ellipse(0,0,16,8,0,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#e74c3c'; ctx.lineWidth=2;
+      for(let s=0;s<3;s++){
+        ctx.beginPath(); ctx.moveTo(-8+s*8,-9); ctx.quadraticCurveTo(-4+s*8,0,-8+s*8,9); ctx.stroke();
+      }
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(-6,-4,2,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(6,-4,2,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#000'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(0,2,4,0,Math.PI); ctx.stroke();
+      break;
+    }
+    case 'ketchup': {
+      ctx.fillStyle='#e74c3c';
+      ctx.beginPath(); ctx.moveTo(0,-11); ctx.bezierCurveTo(10,-11,12,2,0,12); ctx.bezierCurveTo(-12,2,-10,-11,0,-11);
+      ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.ellipse(-3,-5,3,5,-.4,0,Math.PI*2); ctx.fill();
+      break;
+    }
+    default: {
+      ctx.fillStyle=e.color; ctx.beginPath(); ctx.arc(0,0,e.r,0,Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawBossBody(b) {
+  if(!b||b.dead) return;
+  ctx.save(); ctx.translate(b.x,b.y);
+  const t=b.t, r=b.r, rage=b.rage;
+  // Glow aura
+  const gl=ctx.createRadialGradient(0,0,r*0.5,0,0,r*2.5);
+  gl.addColorStop(0,b.color+'33'); gl.addColorStop(1,'transparent');
+  ctx.fillStyle=gl; ctx.beginPath(); ctx.arc(0,0,r*2.5,0,Math.PI*2); ctx.fill();
+  if(rage){
+    ctx.save(); ctx.globalAlpha=0.35; ctx.strokeStyle='#ff0000'; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.arc(0,0,r+10+Math.sin(t*12)*5,0,Math.PI*2); ctx.stroke(); ctx.restore();
+  }
+  switch(b.pattern) {
+    case 'carbonara': {
+      ctx.fillStyle='#fffbe6'; ctx.beginPath(); ctx.ellipse(0,0,r,r*1.2,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#f39c12'; ctx.beginPath(); ctx.arc(0,8,r*0.55,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#f5c518'; ctx.lineWidth=7;
+      for(let i=0;i<6;i++){
+        const a=(i/6)*Math.PI*2+t*0.7;
+        ctx.beginPath(); ctx.arc(Math.cos(a)*r*0.9,Math.sin(a)*r*0.9,16,a,a+Math.PI*1.3); ctx.stroke();
+      }
+      break;
+    }
+    case 'pesto': {
+      ctx.fillStyle='#1a5c2a';
+      ctx.beginPath();
+      for(let i=0;i<8;i++){
+        const a=(i/8)*Math.PI*2+t*0.4, r2=r*(i%2===0?1:0.7);
+        i===0?ctx.moveTo(Math.cos(a)*r2,Math.sin(a)*r2):ctx.lineTo(Math.cos(a)*r2,Math.sin(a)*r2);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle='#27ae60'; ctx.beginPath(); ctx.arc(0,0,r*0.6,0,Math.PI*2); ctx.fill();
+      for(let h=0;h<3;h++){
+        const a=(h/3)*Math.PI*2+t*0.4;
+        const hx=Math.cos(a)*(r+22),hy=Math.sin(a)*(r+22);
+        ctx.strokeStyle='#1a5c2a'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(hx,hy); ctx.stroke();
+        ctx.fillStyle='#27ae60'; ctx.beginPath(); ctx.arc(hx,hy,14,0,Math.PI*2); ctx.fill();
+      }
+      break;
+    }
+    case 'lasagna': {
+      const lh=r*2/5;
+      for(let l=0;l<5;l++){
+        ctx.fillStyle=l%2===0?'#c0392b':'#f5cba7';
+        ctx.fillRect(-r,-r+l*lh,r*2,lh);
+      }
+      ctx.strokeStyle='#7f1d1d'; ctx.lineWidth=2.5;
+      ctx.beginPath(); ctx.roundRect(-r,-r,r*2,r*2,6); ctx.stroke();
+      break;
+    }
+    case 'meatball': {
+      const mg=ctx.createRadialGradient(-r*0.3,-r*0.3,2,0,0,r);
+      mg.addColorStop(0,'#b5651d'); mg.addColorStop(1,'#3d1a08');
+      ctx.fillStyle=mg; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+      if(rage){ ctx.strokeStyle='#ff3300'; ctx.lineWidth=2.5;
+        for(let c=0;c<5;c++){const a=(c/5)*Math.PI*2+t*0.5; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r); ctx.stroke();}
+      }
+      break;
+    }
+    case 'butter': {
+      ctx.fillStyle='#FFD700'; ctx.beginPath(); ctx.roundRect(-r,-r*0.65,r*2,r*1.3,8); ctx.fill();
+      ctx.fillStyle='#ffe066'; ctx.beginPath(); ctx.roundRect(-r+8,-r*0.65+6,r*2-16,r*1.3-12,6); ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(-r*0.35,-r*0.35,10,6,-0.5,0,Math.PI*2); ctx.fill();
+      break;
+    }
+    case 'mac': {
+      ctx.fillStyle='#FF8C00'; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#ffb300'; ctx.lineWidth=11;
+      for(let m=0;m<8;m++){
+        const a=(m/8)*Math.PI*2+t*0.6;
+        ctx.beginPath(); ctx.arc(Math.cos(a)*r*0.7,Math.sin(a)*r*0.7,10,a,a+Math.PI); ctx.stroke();
+      }
+      break;
+    }
+    case 'ranch': {
+      ctx.fillStyle='#e8e8d0'; ctx.beginPath(); ctx.ellipse(0,6,r*0.75,r,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#4CAF50';
+      ctx.beginPath(); ctx.roundRect(-r*0.5,-r,-r*0.1,r*0.4,3); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(r*0.1,-r,r*0.4,r*0.4,3); ctx.fill();
+      ctx.fillStyle='rgba(200,200,150,0.4)'; ctx.beginPath(); ctx.ellipse(-12,-12,8,20,-0.5,0,Math.PI*2); ctx.fill();
+      break;
+    }
+    case 'microwave': {
+      ctx.fillStyle='#2c2c2c'; ctx.beginPath(); ctx.roundRect(-r,-r*0.75,r*2,r*1.5,12); ctx.fill();
+      ctx.fillStyle=rage?'#ff2222':'#9B59B6'; ctx.strokeStyle=rage?'#ff2222':'#8e44ad'; ctx.lineWidth=2.5;
+      ctx.beginPath(); ctx.roundRect(-r+8,-r*0.75+8,r*1.3,r*1.1,6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.roundRect(-r+10,-r*0.75+10,r*1.3-4,r*1.1-4,5); ctx.fill();
+      ctx.fillStyle=rage?'#ff6666':'#c39bd3';
+      ctx.font='bold 13px monospace'; ctx.textAlign='center';
+      ctx.fillText(rage?'OVER HEAT':'DING!', r*0.55,6);
+      break;
+    }
+    case 'alfredo': {
+      ctx.fillStyle='#fffbe6'; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='rgba(255,255,240,0.6)'; ctx.lineWidth=4;
+      for(let n=0;n<5;n++){
+        const a=t+n*(Math.PI*2/5);
+        ctx.beginPath();
+        for(let j=0;j<=10;j++){const rr=r*(j/10),aa=a+Math.sin(j*0.5+t)*0.45; j===0?ctx.moveTo(Math.cos(aa)*rr,Math.sin(aa)*rr):ctx.lineTo(Math.cos(aa)*rr,Math.sin(aa)*rr);}
+        ctx.stroke();
+      }
+      ctx.fillStyle='rgba(255,215,100,0.75)'; ctx.beginPath(); ctx.arc(0,0,r*0.48,0,Math.PI*2); ctx.fill();
+      break;
+    }
+    case 'cursed': {
+      // THE ABOMINATION
+      const cg=ctx.createRadialGradient(0,0,5,0,0,r);
+      cg.addColorStop(0,'#8B0000'); cg.addColorStop(1,'#300000');
+      ctx.fillStyle=cg; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#e74c3c';
+      for(let s=0;s<12;s++){
+        const a=(s/12)*Math.PI*2+t*0.9;
+        ctx.beginPath(); ctx.arc(Math.cos(a)*r*0.7,Math.sin(a)*r*0.7,8,0,Math.PI*2); ctx.fill();
+      }
+      ctx.fillStyle='#e9c46a';
+      for(let h=0;h<7;h++){
+        const a=(h/7)*Math.PI*2+t*0.3+0.2;
+        ctx.save(); ctx.translate(Math.cos(a)*(r+14),Math.sin(a)*(r+14));
+        ctx.beginPath(); ctx.ellipse(0,0,13,5,a,0,Math.PI*2); ctx.fill(); ctx.restore();
+      }
+      ctx.fillStyle='#c0392b'; ctx.beginPath(); ctx.arc(0,0,r*0.48,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle=rage?'#ff0000':'#ff69b4';
+      ctx.font='bold 10px monospace'; ctx.textAlign='center'; ctx.fillText('I AM SPEED',0,r*0.12);
+      if(rage){
+        ctx.fillStyle='rgba(255,0,0,0.15)';
+        for(let q=0;q<8;q++){const a=(q/8)*Math.PI*2+t*2; ctx.beginPath(); ctx.arc(Math.cos(a)*r*1.15,Math.sin(a)*r*1.15,6,0,Math.PI*2); ctx.fill();}
+      }
+      break;
+    }
+  }
+  // Eyes
+  const eyeC=rage?'#ff0000':'#111';
+  ctx.fillStyle=eyeC;
+  ctx.beginPath(); ctx.arc(-r*0.25,-r*0.18,r*0.11,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(r*0.25,-r*0.18,r*0.11,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff';
+  ctx.beginPath(); ctx.arc(-r*0.25-3,-r*0.18-3,r*0.045,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(r*0.25-3,-r*0.18-3,r*0.045,0,Math.PI*2); ctx.fill();
+  // Mouth
+  ctx.strokeStyle=rage?'#ff0000':'#111'; ctx.lineWidth=2.5;
+  if(rage){
+    ctx.beginPath(); ctx.moveTo(-r*0.3,r*0.22); ctx.lineTo(-r*0.15,r*0.35); ctx.lineTo(0,r*0.22); ctx.lineTo(r*0.15,r*0.35); ctx.lineTo(r*0.3,r*0.22); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.arc(0,r*0.22,r*0.18,0,Math.PI); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawHealthBar(x,y,w,hp,maxHp,col='#e74c3c') {
+  ctx.fillStyle='#333'; ctx.fillRect(x-w/2,y,w,6);
+  ctx.fillStyle=col; ctx.fillRect(x-w/2,y,(hp/maxHp)*w,6);
+}
+
+// =========================================================
+// Collision
+// =========================================================
+function circHit(a,b,ra,rb) {
+  const dx=a.x-b.x, dy=a.y-b.y;
+  return dx*dx+dy*dy < (ra+rb)*(ra+rb);
+}
+
+// =========================================================
+// Game flow helpers
+// =========================================================
+function hurtPlayer(dmg) {
+  playerHealth = Math.max(0,playerHealth-dmg);
+  player.invincible = 1.5;
+  screenShake = 0.35;
+  updateHUD();
+  if(playerHealth<=0) { playerHealth=0; triggerGameOver(); }
+}
+
+function updateHUD() {
+  let h='';
+  for(let i=0;i<maxHealth;i++) h+=(i<playerHealth)?'❤️':'🖤';
+  healthDisplay.textContent=h;
+  levelDisplay.textContent='Lvl '+(currentLevel+1)+': '+LEVELS[currentLevel].name;
+  scoreDisplay.textContent='Score: '+score;
+}
+function updateBossBar() {
+  if(!boss) return;
+  bossBarFill.style.width=Math.max(0,(boss.hp/boss.maxHp)*100)+'%';
+}
+
+function showBanner(main,sub='') {
+  levelBanner.innerHTML=main+(sub?'<br><span style="font-size:20px;color:#ddd">'+sub+'</span>':'');
+  levelBanner.style.opacity='1';
+  if(bannerTimeout) clearTimeout(bannerTimeout);
+  bannerTimeout=setTimeout(()=>levelBanner.style.opacity='0',2600);
+}
+
+function startLevel() {
+  enemies=[]; bullets=[]; enemyBullets=[]; items=[]; boss=null;
+  bossSpawned=false; spawnTimer=0;
+  levelEnemiesSpawned=0; levelEnemiesKilled=0;
+  levelEnemyTarget=15+currentLevel*5;
+  playerHealth=Math.min(maxHealth,playerHealth+2);
+  gameState='playing';
+  updateHUD();
+  bossBar.style.display='none';
+  showBanner('Level '+(currentLevel+1),LEVELS[currentLevel].name+' — '+LEVELS[currentLevel].sub);
+}
+
+function bossDefeated() {
+  spawnParticle(boss.x,boss.y,boss.color,50,1.4,220,14);
+  screenShake=0.9;
+  bossBar.style.display='none';
+  gameState='transition';
+  setTimeout(()=>{
+    if(currentLevel>=9) showWinScreen();
+    else { currentLevel++; startLevel(); }
+  },1600);
+}
+
+function triggerGameOver() {
+  gameState='gameover';
+  overlay.innerHTML=`
+    <h1 style="color:#e74c3c">Game Over!</h1>
+    <h2 style="color:#ff9900">The pasta has won… this time.</h2>
+    <p style="margin:8px 0">You reached Level ${currentLevel+1}: ${LEVELS[currentLevel].name}</p>
+    <p style="color:#ffe000;font-size:26px;margin:14px 0">Score: ${score}</p>
+    <button id="startBtn" style="margin-top:16px;padding:13px 38px;font-family:'Fredoka One',cursive;font-size:24px;background:#ff6b00;color:#fff;border:none;border-radius:50px;cursor:pointer;box-shadow:0 0 20px #ff3300" onclick="restartGame()">Try Again 🍴</button>
+  `;
+  overlay.style.display='flex';
+}
+
+function showWinScreen() {
+  gameState='win';
+  overlay.innerHTML=`
+    <h1 style="color:#ffe000;font-size:48px">🏆 YOU WIN! 🏆</h1>
+    <h2 style="color:#ff6b00">You saved Italian cuisine…</h2>
+    <h2 style="color:#ff9900">…mostly.</h2>
+    <p style="margin-top:18px;font-size:19px;color:#aaa">But somewhere…</p>
+    <p style="font-size:23px;color:#ff6b6b;margin:8px 0">someone is making spaghetti with mayonnaise.</p>
+    <p style="color:#ffe000;font-size:27px;margin:18px 0">Final Score: ${score}</p>
+    <button id="startBtn" style="margin-top:8px;padding:13px 38px;font-family:'Fredoka One',cursive;font-size:24px;background:#ff6b00;color:#fff;border:none;border-radius:50px;cursor:pointer;box-shadow:0 0 20px #ff3300" onclick="restartGame()">Play Again 🍝</button>
+  `;
+  overlay.style.display='flex';
+}
+
+function restartGame() {
+  score=0; playerHealth=5; currentLevel=0;
+  player.x=W/2; player.y=H-80; player.trail=[];
+  particles=[]; floatingTexts=[];
+  chargeAmount=0; chargeCooldown=0; updateChargeHUD();
+  overlay.style.display='none';
+  startLevel();
+}
+
+// =========================================================
+// Main update
+// =========================================================
+let lastTime=0;
+function loop(ts) {
+  const dt=Math.min((ts-lastTime)/1000,0.055); lastTime=ts;
+  frameCount++;
+  if(gameState==='playing'||gameState==='boss') gameUpdate(dt);
+  gameRender();
+  requestAnimationFrame(loop);
+}
+
+function gameUpdate(dt) {
+  // Player
+  let px=0,py=0;
+  if(keys['KeyA']||keys['ArrowLeft'])px=-1;
+  if(keys['KeyD']||keys['ArrowRight'])px=1;
+  if(keys['KeyW']||keys['ArrowUp'])py=-1;
+  if(keys['KeyS']||keys['ArrowDown'])py=1;
+  if(px&&py){px*=0.7071;py*=0.7071;}
+  player.x=Math.max(20,Math.min(W-20,player.x+px*player.speed*dt));
+  player.y=Math.max(20,Math.min(H-20,player.y+py*player.speed*dt));
+  if(player.invincible>0)player.invincible-=dt;
+  if(player.shootCooldown>0)player.shootCooldown-=dt;
+  if(chargeCooldown>0)chargeCooldown-=dt;
+  if((mouseDown||keys['Space'])&&player.shootCooldown<=0) tryShoot();
+
+  player.trail.push({x:player.x,y:player.y});
+  if(player.trail.length>9)player.trail.shift();
+
+  // Bullets
+  bullets=bullets.filter(b=>{ b.x+=b.vx*dt; b.y+=b.vy*dt; return b.x>-20&&b.x<W+20&&b.y>-20&&b.y<H+20; });
+  enemyBullets=enemyBullets.filter(b=>{
+    b.x+=b.vx*dt; b.y+=b.vy*dt; b.t+=dt;
+    if(b.x<-30||b.x>W+30||b.y<-30||b.y>H+30)return false;
+    if(player.invincible<=0&&circHit(b,{x:player.x,y:player.y},b.r,14)){
+      hurtPlayer(b.dmg||1); spawnParticle(player.x,player.y,'#00cfff',8,0.4); return false;
+    }
+    return true;
+  });
+
+  // Items
+  items=items.filter(item=>{
+    item.y+=90*dt; item.t+=dt;
+    if(item.y>H+30)return false;
+    if(circHit(item,{x:player.x,y:player.y},12,16)){
+      if(item.type==='health'){ playerHealth=Math.min(maxHealth,playerHealth+1); spawnFloatingText(item.x,item.y,'❤️+1','#ff6b6b'); }
+      else { score+=50; spawnFloatingText(item.x,item.y,'+50','#ffe000'); }
+      updateHUD(); return false;
+    }
+    return true;
+  });
+
+  // Particles
+  particles=particles.filter(p=>{ p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=80*dt;p.life-=dt;return p.life>0; });
+  floatingTexts=floatingTexts.filter(f=>{ f.y+=f.vy*dt;f.life-=dt;return f.life>0; });
+  if(screenShake>0)screenShake-=dt*3;
+
+  if(gameState==='boss') {
+    updateBossAI(dt);
+    // Bullets hit boss
+    bullets=bullets.filter(b=>{
+      if(boss&&!boss.dead&&circHit(b,boss,b.r,boss.r)){
+        boss.hp-=b.dmg;
+        spawnParticle(b.x,b.y,boss.color,5,0.3,80);
+        if(boss.hp<=0){boss.dead=true;bossDefeated();}
+        else updateBossBar();
+        return false;
+      }
+      return true;
+    });
+    if(boss&&!boss.dead&&player.invincible<=0&&circHit(boss,{x:player.x,y:player.y},boss.r*0.85,14)){
+      hurtPlayer(2); spawnParticle(player.x,player.y,'#ff0000',10,0.4);
+    }
+    return;
+  }
+
+  // Enemy spawn
+  spawnTimer-=dt;
+  const spawnRate=Math.max(0.38,2.4-currentLevel*0.17);
+  if(spawnTimer<=0&&levelEnemiesSpawned<levelEnemyTarget){
+    spawnTimer=spawnRate;
+    const types=getEnemyTypes(currentLevel);
+    const type=types[Math.floor(Math.random()*types.length)];
+    enemies.push(makeEnemy(type,40+Math.random()*(W-80),-32));
+    levelEnemiesSpawned++;
+  }
+
+  // Trigger boss
+  if(!bossSpawned&&levelEnemiesKilled>=levelEnemyTarget&&enemies.length===0){
+    bossSpawned=true;
+    gameState='transition';
+    setTimeout(()=>{
+      boss=createBoss(currentLevel);
+      bossBar.style.display='block';
+      bossLabel.textContent='BOSS: '+boss.name;
+      bossBarFill.style.width='100%';
+      gameState='boss';
+      showBanner('⚠️ BOSS INCOMING!',boss.name);
+    },900);
+  }
+
+  // Update enemies
+  enemies.forEach(e=>{
+    e.t=(e.t||0)+dt;
+    const t=e.t;
+    switch(e.type){
+      case 'noodle':case'spaghetti': e.y+=e.vy*dt; e.vx=Math.sin(t*2.2)*80; e.x+=e.vx*dt; break;
+      case 'butternoodle': e.y+=e.vy*dt; e.x+=Math.sin(t*6)*2.5; break;
+      case 'egg':
+        e.y+=e.vy*dt;
+        e.shootTimer-=dt;
+        if(e.shootTimer<=0&&e.y>0&&e.y<H-20){e.shootTimer=2.5+Math.random()*1.5;
+          const dx=player.x-e.x,dy=player.y-e.y,l=Math.sqrt(dx*dx+dy*dy)||1;
+          enemyBullets.push({x:e.x,y:e.y,vx:(dx/l)*175,vy:(dy/l)*175,r:7,color:'#f39c12',dmg:1,t:0});}
+        break;
+      case 'bacon': e.x+=e.vx*dt; e.y+=e.vy*dt; if(e.x<e.r||e.x>W-e.r)e.vx*=-1; break;
+      case 'pestoblob': e.y+=e.vy*dt; e.vx=Math.cos(t*2.5)*58; e.x+=e.vx*dt; if(e.x<e.r||e.x>W-e.r)e.vx*=-1; break;
+      case 'basil': e.y+=e.vy*dt; e.x+=Math.sin(t*3)*1.8; break;
+      case 'layer':
+        e.y+=e.vy*dt;
+        e.shootTimer-=dt;
+        if(e.shootTimer<=0&&e.y>-10&&e.y<H-10){e.shootTimer=2+Math.random();
+          const s=[[0,200],[55,175],[-55,175]];
+          s.forEach(([vx,vy])=>enemyBullets.push({x:e.x,y:e.y+e.r,vx,vy,r:9,color:'#c0392b',dmg:1,t:0}));}
+        break;
+      case 'meatball': e.x+=e.vx*dt; e.y+=Math.sin(t*1.5)*55*dt; if(e.x<e.r||e.x>W-e.r)e.vx*=-1; break;
+      case 'macaroni':
+        e.orbitCY+=25*dt; e.t=t;
+        e.x=e.orbitCX+Math.cos(t*2.2)*e.orbitR;
+        e.y=e.orbitCY+Math.sin(t*2.2)*e.orbitR*0.45;
+        break;
+      case 'cheeseball': e.y+=e.vy*dt; e.x+=Math.sin(t*4)*1.5; break;
+      case 'ranchdrop':
+        e.y+=e.vy*dt;
+        e.shootTimer-=dt;
+        if(e.shootTimer<=0&&e.y>0&&e.y<H-20){e.shootTimer=1.8+Math.random();
+          const dx=player.x-e.x,dy=player.y-e.y,l=Math.sqrt(dx*dx+dy*dy)||1;
+          enemyBullets.push({x:e.x,y:e.y,vx:(dx/l)*155,vy:(dy/l)*155,r:7,color:'#e8e8d0',dmg:1,t:0});}
+        break;
+      case 'microwave': e.y+=e.vy*dt; e.vx=Math.cos(t*1.9)*105; e.x+=e.vx*dt; if(e.x<e.r||e.x>W-e.r)e.vx*=-1; break;
+      case 'alfredocloud': e.x+=e.vx*dt; e.y+=e.vy*dt; e.vx+=Math.sin(t*1.4)*18*dt; e.vx=Math.max(-70,Math.min(70,e.vx)); if(e.x<30||e.x>W-30)e.vx*=-1; break;
+      case 'hotdog': e.x+=e.vx*dt; e.y+=e.vy*dt; if(e.x<e.r||e.x>W-e.r)e.vx*=-1; break;
+      case 'ketchup': e.y+=e.vy*dt; e.x+=Math.sin(t*3)*2; break;
+    }
+    if(player.invincible<=0&&!e.dead&&circHit(e,{x:player.x,y:player.y},e.r*0.85,14)){
+      hurtPlayer(1); spawnParticle(player.x,player.y,'#ff0000',6,0.3);
+    }
+    if(e.y>H+60||e.x<-90||e.x>W+90)e.dead=true;
+  });
+
+  // Bullets hit enemies
+  bullets=bullets.filter(b=>{
+    for(let i=enemies.length-1;i>=0;i--){
+      const e=enemies[i];
+      if(!e.dead&&circHit(b,e,b.r,e.r)){
+        e.hp-=b.dmg; spawnParticle(b.x,b.y,e.color,4,0.28,65);
+        if(e.hp<=0){
+          e.dead=true; levelEnemiesKilled++;
+          score+=8*(currentLevel+1); updateHUD();
+          spawnParticle(e.x,e.y,e.color,12,0.65);
+          if(Math.random()<0.13)items.push({x:e.x,y:e.y,type:'health',r:10,t:0});
+          else if(Math.random()<0.22)items.push({x:e.x,y:e.y,type:'coin',r:8,t:0});
+        }
+        return false;
+      }
+    }
+    return true;
+  });
+  enemies=enemies.filter(e=>!e.dead);
+}
+
+function updateBossAI(dt) {
+  if(!boss||boss.dead)return;
+  boss.t+=dt; boss.shootTimer-=dt;
+  boss.x+=boss.vx*dt;
+  if(boss.x<boss.r+25||boss.x>W-boss.r-25)boss.vx*=-1;
+  boss.y=120+Math.sin(boss.t*1.1)*40;
+  boss.rage=boss.hp<boss.maxHp*0.5;
+  const rageM=boss.rage?0.55:1;
+  const baseCD={carbonara:1.2,pesto:1.1,lasagna:0.95,meatball:1.0,butter:1.25,mac:0.85,ranch:0.72,microwave:0.65,alfredo:0.78,cursed:0.48};
+  if(boss.shootTimer<=0){
+    boss.shootTimer=rageM*(baseCD[boss.pattern]||1);
+    bossShoot(boss);
+  }
+  // Spawn mini-enemies in rage phase
+  if(boss.rage && frameCount%220===0) {
+    const types=getEnemyTypes(currentLevel);
+    enemies.push(makeEnemy(types[0],Math.random()*(W-100)+50,-25));
+  }
+}
+
+// =========================================================
+// Render
+// =========================================================
+function gameRender() {
+  ctx.save();
+  if(screenShake>0){ctx.translate((Math.random()-.5)*screenShake*18,(Math.random()-.5)*screenShake*18);}
+  drawBg();
+
+  // Player trail
+  player.trail.forEach((p,i)=>{
+    ctx.globalAlpha=(i/player.trail.length)*0.28;
+    ctx.fillStyle='#00cfff';
+    ctx.beginPath(); ctx.arc(p.x,p.y,9*(i/player.trail.length),0,Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha=1;
+
+  // Items
+  items.forEach(item=>{
+    ctx.save(); ctx.translate(item.x,item.y); ctx.rotate(item.t*2);
+    if(item.type==='health'){ctx.font='22px serif';ctx.textAlign='center';ctx.fillText('❤️',0,8);}
+    else{ctx.fillStyle='#ffe000';ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#aa6600';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.fillText('$',0,4);}
+    ctx.restore();
+  });
+
+  // Enemies
+  enemies.forEach(e=>{ drawEnemyBody(e); if(e.maxHp>1) drawHealthBar(e.x,e.y+e.r+4,e.r*2,e.hp,e.maxHp); });
+
+  // Boss
+  if(boss&&!boss.dead){ drawBossBody(boss); drawHealthBar(boss.x,boss.y+boss.r+6,boss.r*2.2,boss.hp,boss.maxHp,'#e74c3c'); }
+
+  // Player
+  drawPlayer();
+
+  // Player bullets
+  bullets.forEach(b=>{
+    ctx.save();
+    if(b.special){
+      ctx.shadowColor='#ffe000'; ctx.shadowBlur=18;
+      ctx.fillStyle='#ffffff';
+      ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.fill();
+      ctx.shadowColor='#ffe000'; ctx.shadowBlur=8;
+      ctx.fillStyle='#ffe000';
+      ctx.beginPath(); ctx.arc(b.x,b.y,b.r*0.55,0,Math.PI*2); ctx.fill();
+    } else {
+      ctx.shadowColor='#00cfff'; ctx.shadowBlur=10;
+      ctx.fillStyle='#00cfff'; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  });
+
+  // Enemy bullets
+  enemyBullets.forEach(b=>{
+    ctx.save(); ctx.shadowColor=b.color; ctx.shadowBlur=8; ctx.globalAlpha=0.9;
+    ctx.fillStyle=b.color; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+
+  // Particles
+  particles.forEach(p=>{
+    ctx.globalAlpha=p.life/p.maxLife;
+    ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.size*(p.life/p.maxLife),0,Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha=1;
+
+  // Floating texts
+  floatingTexts.forEach(f=>{
+    ctx.globalAlpha=f.life/1.2;
+    ctx.font=`bold ${f.size}px 'Boogaloo',cursive`;
+    ctx.textAlign='center';
+    ctx.strokeStyle='#000'; ctx.lineWidth=3.5; ctx.strokeText(f.text,f.x,f.y);
+    ctx.fillStyle=f.color; ctx.fillText(f.text,f.x,f.y);
+  });
+  ctx.globalAlpha=1;
+  ctx.restore();
+}
+
+// =========================================================
+// Boot
+// =========================================================
+document.getElementById('startBtn').addEventListener('click',()=>{
+  overlay.style.display='none';
+  restartGame();
+});
+
+updateHUD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
